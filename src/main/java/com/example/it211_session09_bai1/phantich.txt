@@ -1,0 +1,28 @@
+PHÂN TÍCH: TẠI SAO TUYỆT ĐỐI KHÔNG DÙNG System.out.println() TRÊN PRODUCTION
+================================================================================
+
+1. KHÔNG CÓ CẤP ĐỘ LOG (Log Level) — Mất khả năng kiểm soát và lọc thông tin
+   - System.out.println() không phân biệt được đâu là thông tin thông thường (INFO),
+     đâu là cảnh báo (WARN), đâu là lỗi nghiêm trọng (ERROR).
+   - Trên Production, team Ops/DevOps cần lọc nhanh các lỗi nghiêm trọng để phản ứng
+     kịp thời. Khi tất cả đều là "plain text" như nhau, không thể tự động cảnh báo
+     (alert) hay tìm kiếm (grep) hiệu quả.
+   - Hệ thống logging chuyên nghiệp (SLF4J + Logback/Log4j2) cho phép bật/tắt từng
+     cấp độ mà không cần sửa code hay restart ứng dụng.
+
+2. LOG BỊ MẤT — Không lưu trữ, không truy vết được sau sự cố
+   - System.out.println() chỉ in ra stdout (console). Khi server restart, toàn bộ
+     output bị xóa sạch — đây chính xác là vấn đề đang xảy ra với Flash Sale.
+   - Logging framework ghi log ra file (có rotation), đẩy lên hệ thống tập trung
+     (ELK Stack, Datadog, Grafana Loki...) giúp lưu trữ lâu dài và truy vết sau sự cố.
+   - Thiếu thông tin như timestamp chính xác, thread name, tên class/method khiến
+     việc điều tra (investigation) gần như bất khả thi.
+
+3. ẢNH HƯỞNG HIỆU NĂNG & THIẾU THÔNG TIN NGỮ CẢNH — Không phù hợp môi trường Production
+   - System.out là một PrintStream được synchronized, gây tranh chấp (contention) trong
+     môi trường đa luồng (multi-thread) cao tải như Flash Sale, làm giảm throughput.
+   - Không cung cấp thông tin ngữ cảnh tự động: không có tên class, không có thread ID,
+     không có correlation ID để theo dõi một request xuyên suốt hệ thống (distributed
+     tracing).
+   - e.printStackTrace() in stack trace ra stderr — tách biệt với stdout — gây ra tình
+     trạng log bị xáo trộn thứ tự, khó đọc và không thể parse tự động bằng công cụ.
